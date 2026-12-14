@@ -26,6 +26,11 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-34 build-tools;35.0.0'
+
       - name: Install system deps
         run: |
           sudo apt-get update
@@ -46,11 +51,6 @@ jobs:
             ~/.buildozer
             .buildozer
           key: buildozer-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
-
-      # --- НОВЫЙ ШАГ: готовим стабильный SDK ---
-      - name: Install stable Android SDK components
-        run: |
-          yes | sdkmanager "platform-tools" "platforms;android-34" "build-tools;35.0.0"
 
       - name: Build APK
         run: buildozer -v android debug
