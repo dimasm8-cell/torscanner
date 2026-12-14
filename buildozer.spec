@@ -32,8 +32,8 @@ android.permissions = INTERNET
 android.minapi = 21
 
 # Целевая версия (при необходимости можно поднять)
-android.api = 31
-android.ndk_api = 21
+android.api = 38
+android.ndk_api = 28
 
 # Архитектуры: arm64-v8a — современные телефоны, armeabi-v7a — старые
 android.archs = arm64-v8a, armeabi-v7a
@@ -46,6 +46,16 @@ android.archs = arm64-v8a, armeabi-v7a
 
 # Скрыть статус-бар (0 = показывать)
 # android.hide_status_bar = 0
+# Разрешить Buildozer автоматически принимать лицензии SDK
+android.accept_sdk_license = True
+
+# Запретить Buildozer обновлять SDK/build-tools во время сборки
+# (чтобы он не лез за предрелизным 38.0.0rc1)
+android.skip_update = True
+
+# Явно зафиксируйте стабильную версию build-tools
+android.build_tools_version = 35.0.0
+
 
 [buildozer]
 
