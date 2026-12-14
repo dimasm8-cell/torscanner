@@ -32,6 +32,11 @@ jobs:
         run: |
           echo "JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64" >> $GITHUB_ENV
 
+      - name: Verify keytool and add to PATH
+        run: |
+          echo "PATH=$JAVA_HOME/bin:$PATH" >> $GITHUB_ENV
+          keytool -help
+
       - name: Verify Java compiler
         run: |
           javac -version
