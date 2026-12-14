@@ -17,7 +17,8 @@ android.permissions = INTERNET
 
 # --- Исправления сборки ---
 android.accept_sdk_license = True
-android.build_tools_version = 35.0.0
+android.skip_update = True
+p4a.branch = v2024.01.21
 
 android.api = 34
 android.minapi = 21
