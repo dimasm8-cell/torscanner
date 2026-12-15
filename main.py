@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Android Tor Scanner — компактный адаптивный UI + буфер обмена."""
+"""Android Tor Scanner — белый текст в полях, адаптивный UI + буфер обмена."""
 import threading
 import queue
 import socket
@@ -97,7 +97,6 @@ def fetch_url(url, timeout=12):
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return resp.read()
     except Exception as first_exc:
-        # На Android часто нет CA-сертификатов — повторяем без проверки TLS
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
@@ -243,14 +242,16 @@ KV = r"""
             pos: self.pos
             size: self.size
             radius: [dp(8)]
+        Color:
+            rgba: 1, 1, 1, 1
 
 <ModernInput>:
     background_normal: ''
     background_active: ''
     background_color: 0, 0, 0, 0
-    foreground_color: 0.93, 0.95, 0.98, 1
-    hint_text_color: 0.45, 0.48, 0.58, 1
-    cursor_color: 0.30, 0.65, 1, 1
+    foreground_color: 1, 1, 1, 1
+    hint_text_color: 0.58, 0.62, 0.72, 1
+    cursor_color: 0.35, 0.70, 1, 1
     font_size: dp(12)
     canvas.before:
         Color:
@@ -260,10 +261,12 @@ KV = r"""
             size: self.size
             radius: [dp(8)]
         Color:
-            rgba: (0.28, 0.52, 0.90, 1) if self.focus else (0.18, 0.20, 0.28, 1)
+            rgba: (0.32, 0.58, 0.95, 1) if self.focus else (0.20, 0.22, 0.30, 1)
         Line:
             rounded_rectangle: (self.x, self.y, self.width, self.height, dp(8))
             width: dp(1)
+        Color:
+            rgba: self.foreground_color
 
 BoxLayout:
     orientation: 'vertical'
@@ -284,7 +287,7 @@ BoxLayout:
         spacing: dp(2)
         Label:
             text: 'Tor Bridge Scanner'
-            color: 0.95, 0.96, 0.98, 1
+            color: 1, 1, 1, 1
             font_size: dp(20)
             bold: True
             halign: 'left'
@@ -294,7 +297,7 @@ BoxLayout:
             height: dp(28)
         Label:
             text: 'Поиск рабочих мостов и копирование в буфер'
-            color: 0.62, 0.67, 0.77, 1
+            color: 0.72, 0.76, 0.86, 1
             font_size: dp(11)
             halign: 'left'
             valign: 'middle'
@@ -310,7 +313,7 @@ BoxLayout:
         spacing: dp(4)
         Label:
             text: 'Ссылка на список или вставьте текст мостов:'
-            color: 0.68, 0.72, 0.82, 1
+            color: 0.78, 0.82, 0.90, 1
             font_size: dp(11)
             halign: 'left'
             valign: 'middle'
@@ -333,7 +336,7 @@ BoxLayout:
         spacing: dp(8)
         Label:
             text: 'Найти:'
-            color: 0.75, 0.78, 0.85, 1
+            color: 0.85, 0.88, 0.94, 1
             font_size: dp(12)
             size_hint_x: None
             width: dp(58)
@@ -373,7 +376,7 @@ BoxLayout:
         Label:
             id: status_label
             text: 'Готов к сканированию'
-            color: 0.70, 0.76, 0.88, 1
+            color: 0.85, 0.88, 0.95, 1
             font_size: dp(11)
             halign: 'left'
             valign: 'middle'
@@ -410,10 +413,10 @@ BoxLayout:
 class ScannerApp(App):
     DEFAULT_INPUT = DEFAULT_INPUT
 
-    COLOR_OK = (0.25, 0.80, 0.45, 1)
-    COLOR_ERR = (0.95, 0.35, 0.35, 1)
-    COLOR_WARN = (0.95, 0.75, 0.25, 1)
-    COLOR_INFO = (0.70, 0.76, 0.88, 1)
+    COLOR_OK = (0.30, 0.90, 0.50, 1)
+    COLOR_ERR = (1.00, 0.40, 0.40, 1)
+    COLOR_WARN = (1.00, 0.82, 0.30, 1)
+    COLOR_INFO = (0.88, 0.91, 0.97, 1)
 
     def build(self):
         Window.clearcolor = (0.07, 0.075, 0.095, 1)
