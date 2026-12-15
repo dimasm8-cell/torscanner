@@ -18,7 +18,7 @@ android.permissions = INTERNET
 # --- Настройки сборки ---
 android.accept_sdk_license = True
 android.sdk_path = /usr/local/lib/android/sdk
-android.skip_update = True
+android.skip_update = False
 android.build_tools_version = 35.0.0
 
 android.api = 34
@@ -28,7 +28,6 @@ android.ndk_api = 21
 
 android.archs = arm64-v8a, armeabi-v7a
 
-# Ветка python-for-android (master совместим с NDK 28c)
 p4a.branch = master
 
 # icon.filename = %(source.dir)s/icon.png
