@@ -20,7 +20,7 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install system dependencies (including JDK 17)
+      - name: Install system dependencies (JDK 17 + libs)
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -28,34 +28,21 @@ jobs:
             pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev \
             libtinfo5 cmake libffi-dev libssl-dev
 
-      - name: Set JAVA_HOME
+      - name: Set JAVA_HOME and PATH
         run: |
           echo "JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64" >> $GITHUB_ENV
-
-      - name: Verify keytool and add to PATH
-        run: |
-          echo "PATH=$JAVA_HOME/bin:$PATH" >> $GITHUB_ENV
-          keytool -help
-
-      - name: Verify Java compiler
-        run: |
-          javac -version
-          java -version
+          echo "PATH=/usr/lib/jvm/java-17-openjdk-amd64/bin:$PATH" >> $GITHUB_ENV
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools platforms;android-34 build-tools;35.0.0'
+          packages: 'platform-tools platforms;android-33 build-tools;33.0.2'
 
-      - name: Link sdkmanager to expected path
+      - name: Link sdkmanager for buildozer
         run: |
-          # Создаём директорию tools/bin, если её нет
           sudo mkdir -p /usr/local/lib/android/sdk/tools/bin
-          # Находим sdkmanager в cmdline-tools и создаём симлинк
           SDKMANAGER_PATH=$(find /usr/local/lib/android/sdk/cmdline-tools -name sdkmanager -type f | head -n 1)
-          echo "Found sdkmanager at: $SDKMANAGER_PATH"
           sudo ln -sf "$SDKMANAGER_PATH" /usr/local/lib/android/sdk/tools/bin/sdkmanager
-          # Проверяем, что sdkmanager работает
           /usr/local/lib/android/sdk/tools/bin/sdkmanager --version
 
       - name: Install buildozer
