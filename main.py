@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Android Tor Scanner — современный UI на Kivy + сканер мостов + буфер обмена."""
+"""Android Tor Scanner — компактный адаптивный UI + буфер обмена."""
 import threading
 import queue
 import socket
@@ -8,6 +8,7 @@ import statistics
 import time
 import json
 import urllib.request
+import urllib.error
 from concurrent.futures import ThreadPoolExecutor
 
 from kivy.app import App
@@ -31,21 +32,17 @@ def android_toast(msg):
     if platform == "android":
         try:
             from jnius import autoclass
-            PythonActivity = autoclass("org.kivy.android.PythonActivity")
+            activity = autoclass("org.kivy.android.PythonActivity").mActivity
             Toast = autoclass("android.widget.Toast")
             String = autoclass("java.lang.String")
-            Toast.makeText(
-                PythonActivity.mActivity, String(msg), Toast.LENGTH_SHORT
-            ).show()
+            Toast.makeText(activity, String(msg), Toast.LENGTH_SHORT).show()
         except Exception:
             pass
 
 
-# ---------- Кастомные виджеты ----------
-
 class RoundedButton(Button):
-    bg_color = ListProperty([0.2, 0.25, 0.35, 1])
-    bg_color_down = ListProperty([0.15, 0.2, 0.3, 1])
+    bg_color = ListProperty([0.22, 0.25, 0.34, 1])
+    bg_color_down = ListProperty([0.16, 0.18, 0.26, 1])
 
 
 class ModernInput(TextInput):
@@ -92,6 +89,25 @@ def parse_text(text):
     return relays
 
 
+def fetch_url(url, timeout=12):
+    req = urllib.request.Request(
+        url, headers={"User-Agent": "Mozilla/5.0 TorScanner/1.0"}
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.read()
+    except Exception as first_exc:
+        # На Android часто нет CA-сертификатов — повторяем без проверки TLS
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        try:
+            with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+                return resp.read()
+        except Exception:
+            raise first_exc
+
+
 def get_relays(source):
     src = source.strip()
     if not src:
@@ -112,16 +128,7 @@ def get_relays(source):
 
     src = normalize_url(src)
     if src.startswith("http://") or src.startswith("https://"):
-        req = urllib.request.Request(
-            src, headers={"User-Agent": "Mozilla/5.0 TorScanner/1.0"}
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=12) as resp:
-                data = resp.read()
-        except ssl.SSLError:
-            ctx = ssl._create_unverified_context()
-            with urllib.request.urlopen(req, timeout=12, context=ctx) as resp:
-                data = resp.read()
+        data = fetch_url(src)
     else:
         with open(src, "rb") as f:
             data = f.read()
@@ -133,7 +140,7 @@ def get_relays(source):
         relays = parse_text(text)
 
     if not relays:
-        raise ValueError("Список пуст или не распознан (возможно, сайт заблокирован)")
+        raise ValueError("Список пуст или не распознан")
     return relays
 
 
@@ -160,7 +167,8 @@ def probe(host, port, timeout, use_tls):
                 ctx.verify_mode = ssl.CERT_NONE
                 t1 = time.perf_counter()
                 sock.settimeout(timeout)
-                with ctx.wrap_socket(sock, server_hostname=None):
+                with ctx.wrap_socket(sock, server_hostname=None) as ssock:
+                    ssock.settimeout(timeout)
                     tls_ms = (time.perf_counter() - t1) * 1000
             except (OSError, ssl.SSLError):
                 pass
@@ -217,22 +225,24 @@ def check(relay, stop, alive, timeout, attempts, use_tls, progress, plock):
 
 KV = r"""
 #:import dp kivy.metrics.dp
-#:import sp kivy.metrics.sp
 
 <RoundedButton>:
     background_normal: ''
     background_active: ''
     background_color: 0, 0, 0, 0
     color: 1, 1, 1, 1
-    font_size: sp(15)
+    font_size: dp(12)
     bold: True
+    halign: 'center'
+    valign: 'middle'
+    text_size: self.width - dp(8), self.height - dp(4)
     canvas.before:
         Color:
             rgba: self.bg_color if self.state == 'normal' else self.bg_color_down
         RoundedRectangle:
             pos: self.pos
             size: self.size
-            radius: [dp(10)]
+            radius: [dp(8)]
 
 <ModernInput>:
     background_normal: ''
@@ -241,8 +251,7 @@ KV = r"""
     foreground_color: 0.93, 0.95, 0.98, 1
     hint_text_color: 0.45, 0.48, 0.58, 1
     cursor_color: 0.30, 0.65, 1, 1
-    font_size: sp(14)
-    padding: dp(10), dp(10), dp(10), dp(10)
+    font_size: dp(12)
     canvas.before:
         Color:
             rgba: 0.10, 0.11, 0.15, 1
@@ -251,15 +260,15 @@ KV = r"""
             size: self.size
             radius: [dp(8)]
         Color:
-            rgba: (0.28, 0.45, 0.85, 1) if self.focus else (0.18, 0.20, 0.28, 1)
+            rgba: (0.28, 0.52, 0.90, 1) if self.focus else (0.18, 0.20, 0.28, 1)
         Line:
-            rounded_rectangle: self.x, self.y, self.width, self.height, dp(8)
+            rounded_rectangle: (self.x, self.y, self.width, self.height, dp(8))
             width: dp(1)
 
 BoxLayout:
     orientation: 'vertical'
-    padding: dp(14)
-    spacing: dp(10)
+    padding: dp(12), dp(10), dp(12), dp(10)
+    spacing: dp(8)
     canvas.before:
         Color:
             rgba: 0.07, 0.075, 0.095, 1
@@ -267,36 +276,42 @@ BoxLayout:
             pos: self.pos
             size: self.size
 
+    # Заголовок
     BoxLayout:
         orientation: 'vertical'
         size_hint_y: None
-        height: dp(54)
+        height: dp(46)
         spacing: dp(2)
         Label:
             text: 'Tor Bridge Scanner'
             color: 0.95, 0.96, 0.98, 1
-            font_size: sp(22)
+            font_size: dp(20)
             bold: True
             halign: 'left'
-            valign: 'bottom'
+            valign: 'middle'
             text_size: self.size
+            size_hint_y: None
+            height: dp(28)
         Label:
             text: 'Поиск рабочих мостов и копирование в буфер'
-            color: 0.55, 0.60, 0.70, 1
-            font_size: sp(12)
+            color: 0.62, 0.67, 0.77, 1
+            font_size: dp(11)
             halign: 'left'
-            valign: 'top'
+            valign: 'middle'
             text_size: self.size
+            size_hint_y: None
+            height: dp(16)
 
+    # Ссылка / текст
     BoxLayout:
         orientation: 'vertical'
         size_hint_y: None
-        height: dp(84)
+        height: dp(66)
         spacing: dp(4)
         Label:
             text: 'Ссылка на список или вставьте текст мостов:'
-            color: 0.65, 0.70, 0.80, 1
-            font_size: sp(12)
+            color: 0.68, 0.72, 0.82, 1
+            font_size: dp(11)
             halign: 'left'
             valign: 'middle'
             text_size: self.size
@@ -305,30 +320,36 @@ BoxLayout:
         ModernInput:
             id: input_field
             text: app.DEFAULT_INPUT
+            multiline: False
             size_hint_y: None
-            height: dp(48)
+            height: dp(44)
+            padding: [dp(10), dp(12), dp(10), dp(8)]
 
+    # Управление
     BoxLayout:
         orientation: 'horizontal'
         size_hint_y: None
-        height: dp(48)
+        height: dp(44)
         spacing: dp(8)
         Label:
             text: 'Найти:'
             color: 0.75, 0.78, 0.85, 1
-            font_size: sp(14)
+            font_size: dp(12)
             size_hint_x: None
-            width: dp(55)
+            width: dp(58)
             halign: 'left'
             valign: 'middle'
             text_size: self.size
         ModernInput:
             id: count_field
             text: '5'
+            multiline: False
             input_type: 'number'
             input_filter: 'int'
             size_hint_x: None
-            width: dp(64)
+            width: dp(56)
+            font_size: dp(14)
+            padding: [dp(14), dp(11), dp(8), dp(8)]
         RoundedButton:
             id: scan_btn
             text: 'Scan'
@@ -336,11 +357,12 @@ BoxLayout:
             bg_color_down: 0.14, 0.40, 0.75, 1
             on_release: app.on_scan_button()
 
+    # Статус
     BoxLayout:
         orientation: 'vertical'
         size_hint_y: None
-        height: dp(42)
-        padding: dp(10), dp(6), dp(10), dp(6)
+        height: dp(48)
+        padding: [dp(10), dp(6), dp(10), dp(6)]
         canvas.before:
             Color:
                 rgba: 0.11, 0.12, 0.16, 1
@@ -352,24 +374,26 @@ BoxLayout:
             id: status_label
             text: 'Готов к сканированию'
             color: 0.70, 0.76, 0.88, 1
-            font_size: sp(13)
+            font_size: dp(11)
             halign: 'left'
             valign: 'middle'
             text_size: self.size
 
+    # Результат
     ModernInput:
         id: output_field
         readonly: True
         multiline: True
         hint_text: 'Здесь появятся найденные мосты и их метрики...'
-        font_size: sp(12)
-        padding: dp(12), dp(12), dp(12), dp(12)
+        font_size: dp(11)
+        padding: [dp(10), dp(10), dp(10), dp(10)]
 
+    # Кнопки копирования
     BoxLayout:
         orientation: 'horizontal'
         size_hint_y: None
-        height: dp(52)
-        spacing: dp(10)
+        height: dp(46)
+        spacing: dp(8)
         RoundedButton:
             text: 'Копировать мосты'
             bg_color: 0.16, 0.68, 0.40, 1
@@ -408,6 +432,11 @@ class ScannerApp(App):
                 lbl.color = color
         Clock.schedule_once(_upd, 0)
 
+    def set_output(self, text):
+        def _upd(_dt):
+            self.ui.ids.output_field.text = text
+        Clock.schedule_once(_upd, 0)
+
     def on_scan_button(self):
         if self.scanning:
             self.stop_event.set()
@@ -416,7 +445,7 @@ class ScannerApp(App):
 
         url = self.ui.ids.input_field.text.strip()
         if not url:
-            self.set_status("Введите ссылку или вставьте текст мостов", self.COLOR_ERR)
+            self.set_status("Введите ссылку или вставьте текст", self.COLOR_ERR)
             return
 
         try:
@@ -524,16 +553,28 @@ class ScannerApp(App):
                 )
                 android_toast(f"Найдено мостов: {len(found)}")
             else:
-                self.ui.ids.output_field.text = ""
+                self.set_output("")
                 if stop.is_set():
                     self.set_status("Остановлено. Мосты не найдены", self.COLOR_WARN)
                 else:
                     self.set_status(
-                        "Мосты не найдены. Проверьте подключение или список",
+                        "Мосты не найдены. Проверьте сеть или список",
                         self.COLOR_ERR,
                     )
         except Exception as e:
-            self.set_status(f"Ошибка: {e}", self.COLOR_ERR)
+            msg = str(e) or e.__class__.__name__
+            short = msg if len(msg) <= 80 else msg[:77] + "..."
+            self.set_status(f"Ошибка: {short}", self.COLOR_ERR)
+            self.set_output(
+                "Не удалось выполнить сканирование.\n\n"
+                f"Причина: {msg}\n\n"
+                "Что можно сделать:\n"
+                "1. Проверьте подключение к интернету.\n"
+                "2. Если GitHub заблокирован — откройте ссылку в браузере, "
+                "скопируйте текст списка мостов и вставьте его в поле выше "
+                "вместо URL.\n"
+                "3. Или включите VPN на время загрузки списка."
+            )
         finally:
             self.stop_event.set()
             if pool is not None:
@@ -575,14 +616,10 @@ class ScannerApp(App):
                 out.append("ClientTransportPlugin obfs4 exec /usr/bin/obfs4proxy")
         out.append("UseBridges 1")
         out.append("")
-        out.append("# «Копировать мосты» — строки для Orbot / Tor Browser (без префикса Bridge)")
-        out.append("# «Копировать torrc» — полный конфиг с комментариями и UseBridges 1")
+        out.append("# «Копировать мосты» — строки для Orbot / Tor Browser")
+        out.append("# «Копировать torrc» — полный конфиг для torrc")
 
-        text = "\n".join(out)
-
-        def _upd(_dt):
-            self.ui.ids.output_field.text = text
-        Clock.schedule_once(_upd, 0)
+        self.set_output("\n".join(out))
 
     def copy_bridges(self):
         if not self.found:
@@ -594,17 +631,18 @@ class ScannerApp(App):
                 r["transport"], r["address"], r["fingerprint"], r["extra"]
             ] if x)
             if line:
+                if not r["transport"]:
+                    line = "Bridge " + line
                 lines.append(line)
         text = "\n".join(lines)
         try:
             Clipboard.copy(text)
             self.set_status(
-                f"Скопировано мостов: {len(lines)} (вставьте в Orbot / Tor Browser)",
-                self.COLOR_OK,
+                f"Скопировано мостов: {len(lines)}", self.COLOR_OK
             )
             android_toast(f"Скопировано мостов: {len(lines)}")
         except Exception as e:
-            self.set_status(f"Ошибка буфера обмена: {e}", self.COLOR_ERR)
+            self.set_status(f"Ошибка буфера: {e}", self.COLOR_ERR)
 
     def copy_cfg(self):
         if not self.found:
@@ -627,7 +665,7 @@ class ScannerApp(App):
             self.set_status("torrc-конфиг скопирован в буфер", self.COLOR_OK)
             android_toast("torrc скопирован")
         except Exception as e:
-            self.set_status(f"Ошибка буфера обмена: {e}", self.COLOR_ERR)
+            self.set_status(f"Ошибка буфера: {e}", self.COLOR_ERR)
 
 
 if __name__ == "__main__":
