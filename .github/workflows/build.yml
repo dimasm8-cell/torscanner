@@ -47,6 +47,17 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-34 build-tools;35.0.0'
 
+      - name: Link sdkmanager to expected path
+        run: |
+          # Создаём директорию tools/bin, если её нет
+          sudo mkdir -p /usr/local/lib/android/sdk/tools/bin
+          # Находим sdkmanager в cmdline-tools и создаём симлинк
+          SDKMANAGER_PATH=$(find /usr/local/lib/android/sdk/cmdline-tools -name sdkmanager -type f | head -n 1)
+          echo "Found sdkmanager at: $SDKMANAGER_PATH"
+          sudo ln -sf "$SDKMANAGER_PATH" /usr/local/lib/android/sdk/tools/bin/sdkmanager
+          # Проверяем, что sdkmanager работает
+          /usr/local/lib/android/sdk/tools/bin/sdkmanager --version
+
       - name: Install buildozer
         run: |
           pip install --upgrade pip
